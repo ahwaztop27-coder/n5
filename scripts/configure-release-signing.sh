@@ -10,6 +10,6 @@ cat > android/key.properties <<EOF
 storePassword=$KEYSTORE_PASSWORD
 keyPassword=$KEY_PASSWORD
 keyAlias=$KEY_ALIAS
-storeFile=app/upload-keystore.jks
+storeFile=upload-keystore.jks
 EOF
 python3 scripts/patch-gradle-signing.py
