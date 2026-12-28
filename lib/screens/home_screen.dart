@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -41,11 +42,23 @@ class _HomeScreenState extends State<HomeScreen> {
   int nextNumber = 1;
   List<String> hours = [];
   Color accent = _teal;
+  Timer? _queueTimer;
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+    // صف مشترک سایت و اپ را تا وقتی برنامه باز است مرتب به‌روز نگه می‌داریم.
+    _queueTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && !loading && !sending) _refreshQueue();
+    });
+  }
   @override
-  void dispose() { name.dispose(); phone.dispose(); address.dispose(); desc.dispose(); manualBrand.dispose(); _scroll.dispose(); super.dispose(); }
+  void dispose() {
+    _queueTimer?.cancel();
+    name.dispose(); phone.dispose(); address.dispose(); desc.dispose(); manualBrand.dispose(); _scroll.dispose();
+    super.dispose();
+  }
 
   Future<void> _load() async {
     setState(() { loading = true; error = null; });
@@ -55,7 +68,9 @@ class _HomeScreenState extends State<HomeScreen> {
       final today = Jalali.now();
       final d = List.generate(limit.clamp(1, 30).toInt(), (i) {
         final j = today.add(days: i);
-        final raw = '${j.year.toString().padLeft(4, '0')}/${j.month.toString().padLeft(2, '0')}/${j.day.toString().padLeft(2, '0')}';
+        final rawAscii = '${j.year.toString().padLeft(4, '0')}/${j.month.toString().padLeft(2, '0')}/${j.day.toString().padLeft(2, '0')}';
+        // سایت تاریخ را با Intl fa-IR و ارقام فارسی به API می‌فرستد.
+        final raw = _toPersianDigits(rawAscii);
         return _Day(raw, j.day.toString(), _monthName(j.month), i == 0 ? 'امروز' : i == 1 ? 'فردا' : _weekday(j));
       });
       final start = _minutes('${c['work_start'] ?? '09:00'}');
@@ -76,6 +91,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) { if (mounted) setState(() { error = e.toString(); loading = false; }); }
   }
 
+  static String _toPersianDigits(String value) => value.replaceAllMapped(RegExp(r'[0-9]'), (m) => String.fromCharCode(0x06F0 + int.parse(m[0]!)));
   static String _monthName(int m) => const ['', 'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'][m];
   static String _weekday(Jalali d) { try { return d.formatter.wN; } catch (_) { return 'روز مراجعه'; } }
   Color _parseColor(dynamic value) {
